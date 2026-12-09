@@ -147,34 +147,50 @@ async fn observe(
 	while let Some(event) = subscription.next().await? {
 		match event.event.as_str() {
 			"workspaces" => {
-				let snapshot: Vec<Workspace> = serde_json::from_value(event.data)?;
-
-				workspaces.send_replace(Some(Arc::new(snapshot)));
+				workspaces.send_replace(decode_event(&event.event, event.data).map(Arc::new));
 			}
 			"windows" => {
-				let snapshot: Vec<Window> = serde_json::from_value(event.data)?;
-
-				windows.send_replace(Some(Arc::new(snapshot)));
+				publish_snapshot(windows, decode_event(&event.event, event.data));
 			}
 			"outputs" => {
-				let snapshot: Vec<Output> = serde_json::from_value(event.data)?;
-
-				outputs.send_replace(Some(Arc::new(snapshot)));
+				publish_snapshot(outputs, decode_event(&event.event, event.data));
 			}
 			"screencast" => {
-				let command: ScreencastCommand = serde_json::from_value(event.data)?;
-
-				screencast.send_replace(Some(command));
+				screencast.send_replace(decode_event(&event.event, event.data));
 			}
 			"submap" => {
-				let active: Option<String> = serde_json::from_value(event.data)?;
-				submaps.send_replace(Some(active));
+				submaps.send_replace(decode_event(&event.event, event.data));
 			}
 			_ => {}
 		}
 	}
 
 	Ok(())
+}
+
+// Geometry and other fields outside our typed snapshots need not wake renderers.
+fn publish_snapshot<T: PartialEq>(
+	sender: &watch::Sender<Option<Arc<Vec<T>>>>,
+	snapshot: Option<Vec<T>>,
+) {
+	sender.send_if_modified(|current| {
+		if current.as_deref() == snapshot.as_ref() {
+			return false;
+		}
+		*current = snapshot.map(Arc::new);
+		true
+	});
+}
+
+// A bad payload invalidates only its own family, not the shared subscription.
+fn decode_event<T: serde::de::DeserializeOwned>(event: &str, data: serde_json::Value) -> Option<T> {
+	match serde_json::from_value(data) {
+		Ok(value) => Some(value),
+		Err(error) => {
+			eprintln!("Umbriel Controls: invalid {event} event: {error}");
+			None
+		}
+	}
 }
 
 #[cfg(test)]
@@ -216,9 +232,10 @@ mod tests {
 				json!(["workspaces", "windows", "outputs", "screencast", "submap"])
 			);
 
-			// Simulate five events arriving on one socket.
+			// A bad payload must not disconnect the other event families.
 			let messages = format!(
-				"{}\n{}\n{}\n{}\n{}\n",
+				"{}\n{}\n{}\n{}\n{}\n{}\n",
+				json!({"event": "workspaces", "data": null}),
 				json!({
 					"event": "workspaces",
 					"data": [{
@@ -229,6 +246,15 @@ mod tests {
 						"output": "DP-1",
 						"active": true,
 						"focused": true,
+						"layout": "dwindle"
+					}, {
+						"id": "ws-8",
+						"name": "MUSIC",
+						"named": true,
+						"index": null,
+						"output": null,
+						"active": false,
+						"focused": false,
 						"layout": "dwindle"
 					}]
 				}),
@@ -291,6 +317,14 @@ mod tests {
 
 		assert_eq!(windows[0].workspace, workspaces[0].id);
 		assert!(windows[0].active);
+		assert_eq!(workspaces[1].index, None);
+		assert_eq!(workspaces[1].output, None);
+
+		// Repeated decoded state must not wake renderers (e.g. geometry-only changes).
+		let mut win_rx = win_rx;
+		let _ = win_rx.borrow_and_update();
+		publish_snapshot(&win_tx, Some(windows.as_ref().clone()));
+		assert!(!win_rx.has_changed().unwrap());
 
 		// Output snapshot.
 		let outputs = out_rx.borrow().clone().unwrap();

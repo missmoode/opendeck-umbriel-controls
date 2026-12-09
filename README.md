@@ -39,11 +39,10 @@ It also looks pretty :) yay
 (The general idea is to pick functionality where visual feedback or the specificity of
 control is useful compared to just a keyboard shortcut.)
 
-> [!WARNING]
-> Umbriel is still under active development, so changes to its IPC may break this
-> plugin. I've kept the Umbriel-specific communication code separate from the actions to
-> make compatibility updates easier, but I can't guarantee immediate fixes when upstream
-> changes occur.
+> [!NOTE]
+> Umbriel Controls targets the current stable release of Umbriel. Compatibility updates
+> may occasionally be required as Umbriel's IPC evolves. If you encounter an issue
+> following an Umbriel update, please open an issue.
 
 ## Installation
 

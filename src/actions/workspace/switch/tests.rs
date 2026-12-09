@@ -9,8 +9,8 @@ fn sample(name: &str, named: bool, index: u32, output: &str) -> Workspace {
 		id: format!("{output}:{index}"),
 		name: name.to_owned(),
 		named,
-		index,
-		output: output.to_owned(),
+		index: Some(index),
+		output: Some(output.to_owned()),
 		active: true,
 		focused: false,
 		layout: "scrolling".into(),
@@ -67,11 +67,16 @@ fn numeric_name_does_not_match_a_numeric_position() {
 }
 
 #[test]
-fn another_output_does_not_count() {
-	let s = settings(serde_json::json!({
+fn named_workspaces_follow_the_name_but_positions_stay_on_the_output() {
+	let named = settings(serde_json::json!({
 		"workspace": "WEB", "output": "DP-1"
 	}));
-	assert!(!target_is_active(&s, &[sample("WEB", true, 1, "DP-2")]));
+	let positional = settings(serde_json::json!({
+		"workspace": 1, "output": "DP-1"
+	}));
+	let workspaces = [sample("WEB", true, 1, "DP-2")];
+	assert!(target_is_active(&named, &workspaces));
+	assert!(!target_is_active(&positional, &workspaces));
 }
 
 #[test]
@@ -86,7 +91,7 @@ fn custom_label_overrides_target() {
 }
 
 #[test]
-fn app_membership_uses_workspace_id_and_deduplicates() {
+fn app_membership_excludes_pinned_windows_and_deduplicates() {
 	let settings = settings(serde_json::json!({
 		"workspace": "WEB", "output": "DP-1"
 	}));
@@ -103,6 +108,7 @@ fn app_membership_uses_workspace_id_and_deduplicates() {
 			active: false,
 			output: "DP-1".into(),
 			visible: true,
+			pinned: false,
 		},
 		Window {
 			id: "b".into(),
@@ -114,6 +120,7 @@ fn app_membership_uses_workspace_id_and_deduplicates() {
 			active: false,
 			output: "DP-1".into(),
 			visible: true,
+			pinned: false,
 		},
 		Window {
 			id: "c".into(),
@@ -125,6 +132,7 @@ fn app_membership_uses_workspace_id_and_deduplicates() {
 			active: false,
 			output: "DP-1".into(),
 			visible: true,
+			pinned: false,
 		},
 		Window {
 			id: "d".into(),
@@ -136,6 +144,19 @@ fn app_membership_uses_workspace_id_and_deduplicates() {
 			active: false,
 			output: "DP-1".into(),
 			visible: true,
+			pinned: false,
+		},
+		Window {
+			id: "e".into(),
+			app_id: "pinned".into(),
+			title: String::new(),
+			pid: None,
+			workspace: "ws-7".into(),
+			scratchpad: "".into(),
+			active: false,
+			output: "DP-1".into(),
+			visible: true,
+			pinned: true,
 		},
 	];
 	assert_eq!(

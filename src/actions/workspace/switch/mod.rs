@@ -122,8 +122,8 @@ impl Action for WorkspaceSwitch {
 			return Ok(());
 		}
 
-		// Return the full inventories. The inspector filters workspaces by the
-		// selected output, without changing the stored WorkspaceTarget format.
+		// Return the full inventories. The inspector offers global named targets
+		// and output-specific positions, using the existing WorkspaceTarget format.
 		let (outputs, workspaces) = match Client::from_environment() {
 			Ok(client) => {
 				let outputs = client.list_outputs().await;

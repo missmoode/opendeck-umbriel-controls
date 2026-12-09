@@ -27,6 +27,7 @@ fn window(id: &str, app_id: &str, output: &str, visible: bool, active: bool) -> 
 		active,
 		output: output.into(),
 		visible,
+		pinned: false,
 	}
 }
 
@@ -142,7 +143,7 @@ fn fixed_output_preview_is_stable_when_focus_moves() {
 		window("a", "browser", "DP-1", true, false),
 		window("b", "chat", "DP-2", true, true),
 	];
-	let display = display_for(&s, None, None, &windows, &outputs);
+	let display = display_for(&s, None, None, &windows, &outputs, None);
 	assert_eq!(
 		display.main,
 		Visual::Output {
@@ -169,11 +170,11 @@ fn output_inventory_filters_hidden_and_other_monitors_and_deduplicates() {
 fn missing_or_disabled_output_has_unknown_preview() {
 	let s = settings("specific_output", "DP-1");
 	assert_eq!(
-		display_for(&s, None, None, &[], &[]).main,
+		display_for(&s, None, None, &[], &[], None).main,
 		Visual::UnknownOutput
 	);
 	assert_eq!(
-		display_for(&s, None, None, &[], &[output("DP-1", false)]).main,
+		display_for(&s, None, None, &[], &[output("DP-1", false)], None).main,
 		Visual::UnknownOutput
 	);
 }
@@ -184,15 +185,16 @@ fn selected_window_shows_accepted_target_and_inset_previews_focus() {
 		primary_target: "current".into(),
 		..settings("focused_window", "")
 	};
+	// A layer can hold the keyboard while Umbriel still resolves a window.
 	let windows = [
 		window("a", "browser", "DP-1", true, false),
-		window("b", "chat", "DP-1", true, true),
+		window("b", "chat", "DP-1", true, false),
 	];
 	let command = ScreencastCommand::Window {
 		serial: 4,
 		identifier: "a".into(),
 	};
-	let display = display_for(&s, None, Some(&command), &windows, &[]);
+	let display = display_for(&s, None, Some(&command), &windows, &[], Some(&windows[1]));
 	assert!(display.selected);
 	assert!(!display.accepted_inset);
 	assert!(!display.pinned);
@@ -216,7 +218,7 @@ fn selected_window_shows_accepted_target_and_inset_previews_focus() {
 		primary_target: "next".into(),
 		..s
 	};
-	let swapped = display_for(&s, None, Some(&command), &windows, &[]);
+	let swapped = display_for(&s, None, Some(&command), &windows, &[], Some(&windows[1]));
 	assert!(swapped.accepted_inset);
 	assert!(!swapped.pinned);
 	assert_eq!(swapped.main, display.inset.unwrap());
@@ -231,12 +233,14 @@ fn matching_focus_or_missing_accepted_target_has_no_redundant_inset() {
 		serial: 4,
 		identifier: "a".into(),
 	};
-	let display = display_for(&s, None, Some(&command), &windows, &[]);
+	let display = display_for(&s, None, Some(&command), &windows, &[], Some(&windows[0]));
 	assert!(display.selected);
 	assert!(!display.accepted_inset);
 	assert_eq!(display.inset, None);
 	assert!(!display.pinned);
-	assert_eq!(display_for(&s, None, None, &windows, &[]).inset, None);
+	let no_target = display_for(&s, None, None, &windows, &[], None);
+	assert_eq!(no_target.main, Visual::UnknownWindow);
+	assert_eq!(no_target.inset, None);
 }
 
 #[test]
@@ -258,7 +262,7 @@ fn remembered_target_is_only_selected_for_matching_id() {
 		serial: 9,
 		identifier: "b".into(),
 	};
-	let display = display_for(&s, Some(&remembered), Some(&accepted), &windows, &[]);
+	let display = display_for(&s, Some(&remembered), Some(&accepted), &windows, &[], None);
 	assert!(display.selected && display.pinned);
 	assert_eq!(
 		display.main,
@@ -268,7 +272,7 @@ fn remembered_target_is_only_selected_for_matching_id() {
 		}
 	);
 	assert!(!selected(&s, Some(&remembered), Some(&other)));
-	let unassigned = display_for(&s, None, Some(&accepted), &windows, &[]);
+	let unassigned = display_for(&s, None, Some(&accepted), &windows, &[], None);
 	assert_eq!(unassigned.main, Visual::UnknownWindow);
 	assert!(!unassigned.pinned && !unassigned.selected);
 }
@@ -281,7 +285,14 @@ fn missing_remembered_window_is_not_replaced_by_focus() {
 		app_id: "browser".into(),
 	};
 	let windows = [window("b", "chat", "DP-1", true, true)];
-	let display = display_for(&s, Some(&remembered), None, &windows, &[]);
+	let display = display_for(
+		&s,
+		Some(&remembered),
+		None,
+		&windows,
+		&[],
+		Some(&windows[0]),
+	);
 	assert_eq!(display.main, Visual::UnknownWindow);
 	assert!(display.pinned);
 }

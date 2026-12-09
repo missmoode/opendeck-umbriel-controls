@@ -219,6 +219,7 @@ mod tests {
 			active: false,
 			output: String::new(),
 			visible: false,
+			pinned: false,
 		}
 	}
 

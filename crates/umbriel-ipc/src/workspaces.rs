@@ -8,8 +8,9 @@ pub struct Workspace {
 	pub id: String,
 	pub name: String,
 	pub named: bool,
-	pub index: u32,
-	pub output: String,
+	/// Unattached workspaces have neither a position nor an output.
+	pub index: Option<u32>,
+	pub output: Option<String>,
 	pub active: bool,
 	#[serde(default)]
 	pub focused: bool,
@@ -29,21 +30,20 @@ pub enum WorkspaceSelector {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorkspaceTarget {
 	pub workspace: WorkspaceSelector,
+	/// Only used for positional selectors; retained in saved settings.
 	pub output: String,
 }
 
 impl Workspace {
-	pub fn target(&self) -> WorkspaceTarget {
-		let workspace = if self.named {
-			WorkspaceSelector::Name(self.name.clone())
+	/// Named workspaces are global; unnamed ones need an attached position.
+	pub fn target(&self) -> Option<WorkspaceTarget> {
+		let (workspace, output) = if self.named {
+			(WorkspaceSelector::Name(self.name.clone()), String::new())
 		} else {
-			WorkspaceSelector::Index(self.index)
+			(WorkspaceSelector::Index(self.index?), self.output.clone()?)
 		};
 
-		WorkspaceTarget {
-			workspace,
-			output: self.output.clone(),
-		}
+		Some(WorkspaceTarget { workspace, output })
 	}
 }
 
@@ -55,13 +55,15 @@ impl Client {
 	}
 
 	async fn workspace_action(&self, action: &str, target: &WorkspaceTarget) -> Result<()> {
-		self.send(&json!({
+		let mut request = json!({
 			"cmd": "action",
 			"action": action,
 			"workspace": &target.workspace,
-			"output": &target.output,
-		}))
-		.await?;
+		});
+		if matches!(&target.workspace, WorkspaceSelector::Index(_)) {
+			request["output"] = json!(&target.output);
+		}
+		self.send(&request).await?;
 		Ok(())
 	}
 
@@ -110,21 +112,21 @@ mod tests {
 			id: "ws-example".to_owned(),
 			name: "2".to_owned(),
 			named: true,
-			index: 1,
-			output: "DP-2".to_owned(),
+			index: None,
+			output: None,
 			active: false,
 			focused: false,
 			layout: "scrolling".to_owned(),
 		};
 
-		let target = workspace.target();
+		let target = workspace.target().unwrap();
 		let value = serde_json::to_value(target).unwrap();
 
 		assert_eq!(
 			value,
 			json!({
 				"workspace": "2",
-				"output": "DP-2",
+				"output": "",
 			})
 		);
 	}
@@ -135,14 +137,14 @@ mod tests {
 			id: "ws-example".to_owned(),
 			name: "2".to_owned(),
 			named: false,
-			index: 2,
-			output: "DP-1".to_owned(),
+			index: Some(2),
+			output: Some("DP-1".to_owned()),
 			active: false,
 			focused: false,
 			layout: "scrolling".to_owned(),
 		};
 
-		let target = workspace.target();
+		let target = workspace.target().unwrap();
 		let value = serde_json::to_value(target).unwrap();
 
 		assert_eq!(

@@ -18,11 +18,13 @@ pub(super) fn display_label(settings: &Settings) -> String {
 }
 
 pub(super) fn matches_target(workspace: &Workspace, target: &WorkspaceTarget) -> bool {
-	workspace.output == target.output
-		&& match &target.workspace {
-			WorkspaceSelector::Index(index) => workspace.index == *index,
-			WorkspaceSelector::Name(name) => workspace.named && workspace.name == name.as_str(),
+	match &target.workspace {
+		WorkspaceSelector::Index(index) => {
+			workspace.index == Some(*index)
+				&& workspace.output.as_deref() == Some(target.output.as_str())
 		}
+		WorkspaceSelector::Name(name) => workspace.named && workspace.name == name.as_str(),
+	}
 }
 
 pub(super) fn target_is_active(settings: &Settings, workspaces: &[Workspace]) -> bool {
@@ -58,7 +60,7 @@ pub(super) fn workspace_apps(
 	let mut apps: Vec<_> = windows
 		.iter()
 		.filter(|window| window.workspace == id && window.scratchpad.is_empty())
-		.filter(|window| !window.app_id.is_empty())
+		.filter(|window| !window.pinned && !window.app_id.is_empty())
 		.map(|window| window.app_id.clone())
 		.collect();
 	apps.sort();

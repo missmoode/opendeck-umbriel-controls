@@ -13,7 +13,7 @@ use crate::{
 	actions::{buttons::TrackedButtons, press::TimedPresses, ui::ActionUi},
 	icons::application::ApplicationIcons,
 	themes::ThemeManager,
-	umbriel_observer::{OutputUpdates, ScreencastUpdates, SessionUpdates, WindowUpdates},
+	umbriel_observer::{OutputUpdates, SessionUpdates, UmbrielObserver},
 };
 use state::ButtonState;
 
@@ -139,10 +139,7 @@ impl Action for TargetAction {
 }
 
 pub async fn register(
-	windows: WindowUpdates,
-	outputs: OutputUpdates,
-	screencast: ScreencastUpdates,
-	session: SessionUpdates,
+	observer: &UmbrielObserver,
 	icons: Arc<ApplicationIcons>,
 	themes: Arc<ThemeManager>,
 	ui: Arc<ActionUi>,
@@ -150,8 +147,8 @@ pub async fn register(
 	let (buttons, refresh_rx) = TrackedButtons::new();
 	let pressed = TimedPresses::default();
 	let action = TargetAction {
-		outputs: outputs.clone(),
-		session: session.clone(),
+		outputs: observer.outputs(),
+		session: observer.session(),
 		buttons: buttons.clone(),
 		pressed: pressed.clone(),
 		settings_writes: Arc::new(tokio::sync::Mutex::new(())),
@@ -162,10 +159,11 @@ pub async fn register(
 	render::spawn(
 		action,
 		render::TargetUpdates {
-			windows,
-			outputs,
-			screencast,
-			session,
+			windows: observer.windows(),
+			outputs: observer.outputs(),
+			screencast: observer.screencast(),
+			session: observer.session(),
+			workspaces: observer.workspaces(),
 		},
 		icons,
 		themes,

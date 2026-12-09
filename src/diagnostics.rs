@@ -12,7 +12,13 @@ pub fn start(observer: &UmbrielObserver) {
 				let active: Vec<_> = workspaces
 					.iter()
 					.filter(|workspace| workspace.active)
-					.map(|workspace| format!("{}: {}", workspace.output, workspace.name))
+					.map(|workspace| {
+						format!(
+							"{}: {}",
+							workspace.output.as_deref().unwrap_or("unattached"),
+							workspace.name
+						)
+					})
 					.collect();
 
 				format!("Umbriel Controls active workspaces: {}", active.join(", "))

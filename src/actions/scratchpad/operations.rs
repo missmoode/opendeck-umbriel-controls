@@ -49,8 +49,8 @@ pub(super) async fn move_focused_window(
 		.list_workspaces()
 		.await?
 		.into_iter()
-		.find(|ws| ws.active && ws.output == focused.output)
-		.map(|ws| ws.target())
+		.find(|ws| ws.active && ws.output.as_deref() == Some(focused.output.as_str()))
+		.and_then(|ws| ws.target())
 		.ok_or_else(|| {
 			Error::Rejected(format!(
 				"No active workspace found on output '{}'",
@@ -104,7 +104,7 @@ mod move_tests {
 					]}),
 				),
 				(
-					json!({"cmd":"action", "action":"window-move-to-workspace", "workspace":"CHAT", "output":"DP-2"}),
+					json!({"cmd":"action", "action":"window-move-to-workspace", "workspace":"CHAT"}),
 					json!({"ok": null}),
 				),
 				(
@@ -143,11 +143,11 @@ mod move_tests {
 				(
 					json!({"cmd":"workspaces"}),
 					json!({"ok": [
-						{"id":"ws-2", "name":"CHAT", "named":true, "index":2, "output":"DP-2", "active":true}
+						{"id":"ws-2", "name":"2", "named":false, "index":2, "output":"DP-2", "active":true}
 					]}),
 				),
 				(
-					json!({"cmd":"action", "action":"window-move-to-workspace", "workspace":"CHAT", "output":"DP-2"}),
+					json!({"cmd":"action", "action":"window-move-to-workspace", "workspace":2, "output":"DP-2"}),
 					json!({"ok": null}),
 				),
 				(json!({"cmd":"windows"}), json!({"ok": []})),

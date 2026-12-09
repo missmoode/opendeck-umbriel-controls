@@ -162,10 +162,6 @@ fn window_visual(window: &Window) -> Visual {
 	}
 }
 
-fn focused_window(windows: &[Window]) -> Option<&Window> {
-	windows.iter().find(|window| window.active)
-}
-
 pub fn output_apps(name: &str, windows: &[Window]) -> Vec<String> {
 	let mut apps: Vec<String> = windows
 		.iter()
@@ -208,9 +204,10 @@ fn proposed_visual(
 	remembered: Option<&RememberedWindow>,
 	windows: &[Window],
 	outputs: &[Output],
+	focused_window: Option<&Window>,
 ) -> Visual {
 	match Mode::from_setting(&settings.mode) {
-		Mode::FocusedWindow => focused_window(windows)
+		Mode::FocusedWindow => focused_window
 			.map(window_visual)
 			.unwrap_or(Visual::UnknownWindow),
 		Mode::ProgrammedWindow => remembered_visual(remembered, windows),
@@ -275,9 +272,10 @@ pub fn display_for(
 	current: Option<&ScreencastCommand>,
 	windows: &[Window],
 	outputs: &[Output],
+	focused_window: Option<&Window>,
 ) -> Display {
 	let mode = Mode::from_setting(&settings.mode);
-	let proposed = proposed_visual(settings, remembered, windows, outputs);
+	let proposed = proposed_visual(settings, remembered, windows, outputs, focused_window);
 	let selected = selected(settings, remembered, current);
 	// A focused-window command can remain accepted after focus changes, even
 	// while no portal share is running. Display both targets without implying
