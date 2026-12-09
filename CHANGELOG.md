@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/missmoode/opendeck-umbriel-controls/compare/v0.2.0...v0.2.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* improve workspace and screencast target previews ([86dd533](https://github.com/missmoode/opendeck-umbriel-controls/commit/86dd5334c48748a2e0f2d722ab5f333737e3347c))
+* restore workspace compatibility with Umbriel 1.0 ([e08eaa8](https://github.com/missmoode/opendeck-umbriel-controls/commit/e08eaa833a4fb539b14b7ed12cba9044f0febfbf))
+
 ## [0.2.0](https://github.com/missmoode/opendeck-umbriel-controls/compare/v0.1.6...v0.2.0) (2026-11-16)
 
 
