@@ -15,15 +15,6 @@ pub async fn register(
 	themes: Arc<ThemeManager>,
 	ui: Arc<ActionUi>,
 ) {
-	target::register(
-		observer.windows(),
-		observer.outputs(),
-		observer.screencast(),
-		observer.session(),
-		icons,
-		Arc::clone(&themes),
-		Arc::clone(&ui),
-	)
-	.await;
+	target::register(observer, icons, Arc::clone(&themes), Arc::clone(&ui)).await;
 	clear::register(themes, ui).await;
 }

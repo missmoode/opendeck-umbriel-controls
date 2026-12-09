@@ -1,7 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use openaction::{Action, Instance, OpenActionResult};
-use umbriel_ipc::{Output, ScreencastCommand, Window};
+use umbriel_ipc::{Client, Output, ScreencastCommand, Window};
 
 use super::{
 	super::{
@@ -20,7 +20,9 @@ use crate::{
 	},
 	icons::application::ApplicationIcons,
 	themes::ThemeManager,
-	umbriel_observer::{OutputUpdates, ScreencastUpdates, SessionUpdates, WindowUpdates},
+	umbriel_observer::{
+		OutputUpdates, ScreencastUpdates, SessionUpdates, WindowUpdates, WorkspaceUpdates,
+	},
 };
 
 pub(super) struct TargetUpdates {
@@ -28,6 +30,7 @@ pub(super) struct TargetUpdates {
 	pub(super) outputs: OutputUpdates,
 	pub(super) screencast: ScreencastUpdates,
 	pub(super) session: SessionUpdates,
+	pub(super) workspaces: WorkspaceUpdates,
 }
 
 const INACTIVE: u16 = 0;
@@ -45,6 +48,7 @@ struct TargetSnapshot<'a> {
 	windows: Option<&'a [Window]>,
 	outputs: &'a [Output],
 	command: Option<&'a ScreencastCommand>,
+	focused_window: Option<&'a Window>,
 	processes: &'a application::ProcessNames,
 }
 
@@ -69,6 +73,7 @@ fn image_key(
 			snapshot.command,
 			snapshot.windows.unwrap_or(&[]),
 			snapshot.outputs,
+			snapshot.focused_window,
 		)
 	};
 	ImageKey {
@@ -181,6 +186,16 @@ async fn update_title(
 	Ok(true)
 }
 
+// A preview is best-effort. No focused window is normal; a slow IPC reply
+// must not hold up every other screencast button for the client's full timeout.
+async fn query_focused_window() -> Option<Window> {
+	let client = Client::from_environment().ok()?;
+	tokio::time::timeout(Duration::from_millis(200), client.focused_window())
+		.await
+		.ok()?
+		.ok()
+}
+
 pub(super) fn spawn(
 	action: TargetAction,
 	updates: TargetUpdates,
@@ -196,6 +211,7 @@ pub(super) fn spawn(
 			mut outputs,
 			mut screencast,
 			mut session,
+			mut workspaces,
 		} = updates;
 		let mut rendered_images = Rendered::<ImageKey>::new();
 		let mut rendered_titles = Rendered::<Option<String>>::new();
@@ -203,6 +219,9 @@ pub(super) fn spawn(
 		let mut icon_updates = icons.subscribe();
 		let mut requests = refresh_rx;
 		let mut queue = RenderQueue::new(Duration::from_millis(200), Duration::from_millis(250));
+		let mut needs_focus = false;
+		let mut focus_dirty = true;
+		let mut focused_window = None;
 		loop {
 			let pending = queue.is_pending();
 			let flush = tokio::select! {
@@ -213,12 +232,20 @@ pub(super) fn spawn(
 				result = windows.changed() => {
 					if result.is_err() { break; }
 					let _ = windows.borrow_and_update();
+					focus_dirty = true;
 					queue.request(RenderPriority::Deferred)
 				},
 				result = outputs.changed() => {
 					if result.is_err() { break; }
 					let _ = outputs.borrow_and_update();
+					focus_dirty = true;
 					queue.request(RenderPriority::Deferred)
+				},
+				result = workspaces.changed() => {
+					if result.is_err() { break; }
+					let _ = workspaces.borrow_and_update();
+					focus_dirty = true;
+					needs_focus && queue.request(RenderPriority::Deferred)
 				},
 				result = screencast.changed() => {
 					if result.is_err() { break; }
@@ -238,6 +265,8 @@ pub(super) fn spawn(
 				result = session.changed() => {
 					if result.is_err() { break; }
 					let _ = *session.borrow_and_update();
+					focus_dirty = true;
+					focused_window = None;
 					queue.request(RenderPriority::Deferred)
 				},
 				result = requests.changed() => {
@@ -268,6 +297,24 @@ pub(super) fn spawn(
 				action.invalidate_closed(windows, current_session).await;
 			}
 			let tracked = buttons.snapshot().await;
+			needs_focus = tracked.iter().any(|button| {
+				model::Mode::from_setting(&button.value.settings.mode) == model::Mode::FocusedWindow
+			});
+			// Resolve once per coalesced render batch, not once per button.
+			// Unrelated redraws and hidden keys do not issue focus queries.
+			if !needs_focus || ws.is_none() {
+				focused_window = None;
+				focus_dirty = true;
+			} else if focus_dirty {
+				focused_window = query_focused_window().await;
+				focus_dirty = false;
+			}
+			// A reply from a disconnected session must not become a new preview.
+			if current_session != *session.borrow() {
+				focused_window = None;
+				focus_dirty = true;
+				continue;
+			}
 			let processes = if tracked
 				.iter()
 				.any(|button| application::needs_process_info(&button.value.settings))
@@ -288,6 +335,7 @@ pub(super) fn spawn(
 					windows: ws.as_deref().map(Vec::as_slice),
 					outputs: os.as_deref().map(Vec::as_slice).unwrap_or(&[]),
 					command: sc.as_ref(),
+					focused_window: focused_window.as_ref(),
 					processes: &processes,
 				};
 				let image_key = image_key(&button.settings, &snapshot, themes.revision(), &icons);
@@ -348,6 +396,7 @@ mod tests {
 			windows: Some(&[]),
 			outputs: &[],
 			command: None,
+			focused_window: None,
 			processes,
 		}
 	}

@@ -60,7 +60,7 @@ pub(super) fn workspace_apps(
 	let mut apps: Vec<_> = windows
 		.iter()
 		.filter(|window| window.workspace == id && window.scratchpad.is_empty())
-		.filter(|window| !window.app_id.is_empty())
+		.filter(|window| !window.pinned && !window.app_id.is_empty())
 		.map(|window| window.app_id.clone())
 		.collect();
 	apps.sort();

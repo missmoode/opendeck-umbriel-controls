@@ -150,10 +150,10 @@ async fn observe(
 				workspaces.send_replace(decode_event(&event.event, event.data).map(Arc::new));
 			}
 			"windows" => {
-				windows.send_replace(decode_event(&event.event, event.data).map(Arc::new));
+				publish_snapshot(windows, decode_event(&event.event, event.data));
 			}
 			"outputs" => {
-				outputs.send_replace(decode_event(&event.event, event.data).map(Arc::new));
+				publish_snapshot(outputs, decode_event(&event.event, event.data));
 			}
 			"screencast" => {
 				screencast.send_replace(decode_event(&event.event, event.data));
@@ -166,6 +166,20 @@ async fn observe(
 	}
 
 	Ok(())
+}
+
+// Geometry and other fields outside our typed snapshots need not wake renderers.
+fn publish_snapshot<T: PartialEq>(
+	sender: &watch::Sender<Option<Arc<Vec<T>>>>,
+	snapshot: Option<Vec<T>>,
+) {
+	sender.send_if_modified(|current| {
+		if current.as_deref() == snapshot.as_ref() {
+			return false;
+		}
+		*current = snapshot.map(Arc::new);
+		true
+	});
 }
 
 // A bad payload invalidates only its own family, not the shared subscription.
@@ -305,6 +319,12 @@ mod tests {
 		assert!(windows[0].active);
 		assert_eq!(workspaces[1].index, None);
 		assert_eq!(workspaces[1].output, None);
+
+		// Repeated decoded state must not wake renderers (e.g. geometry-only changes).
+		let mut win_rx = win_rx;
+		let _ = win_rx.borrow_and_update();
+		publish_snapshot(&win_tx, Some(windows.as_ref().clone()));
+		assert!(!win_rx.has_changed().unwrap());
 
 		// Output snapshot.
 		let outputs = out_rx.borrow().clone().unwrap();

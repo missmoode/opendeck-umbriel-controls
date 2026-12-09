@@ -2,7 +2,7 @@ use crate::{Client, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct Output {
 	pub name: String,
 	#[serde(default)]

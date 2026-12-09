@@ -19,6 +19,8 @@ pub struct Window {
 	pub output: String,
 	#[serde(default)]
 	pub visible: bool,
+	#[serde(default)]
+	pub pinned: bool,
 }
 
 impl Client {

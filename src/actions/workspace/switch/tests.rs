@@ -91,7 +91,7 @@ fn custom_label_overrides_target() {
 }
 
 #[test]
-fn app_membership_uses_workspace_id_and_deduplicates() {
+fn app_membership_excludes_pinned_windows_and_deduplicates() {
 	let settings = settings(serde_json::json!({
 		"workspace": "WEB", "output": "DP-1"
 	}));
@@ -108,6 +108,7 @@ fn app_membership_uses_workspace_id_and_deduplicates() {
 			active: false,
 			output: "DP-1".into(),
 			visible: true,
+			pinned: false,
 		},
 		Window {
 			id: "b".into(),
@@ -119,6 +120,7 @@ fn app_membership_uses_workspace_id_and_deduplicates() {
 			active: false,
 			output: "DP-1".into(),
 			visible: true,
+			pinned: false,
 		},
 		Window {
 			id: "c".into(),
@@ -130,6 +132,7 @@ fn app_membership_uses_workspace_id_and_deduplicates() {
 			active: false,
 			output: "DP-1".into(),
 			visible: true,
+			pinned: false,
 		},
 		Window {
 			id: "d".into(),
@@ -141,6 +144,19 @@ fn app_membership_uses_workspace_id_and_deduplicates() {
 			active: false,
 			output: "DP-1".into(),
 			visible: true,
+			pinned: false,
+		},
+		Window {
+			id: "e".into(),
+			app_id: "pinned".into(),
+			title: String::new(),
+			pid: None,
+			workspace: "ws-7".into(),
+			scratchpad: "".into(),
+			active: false,
+			output: "DP-1".into(),
+			visible: true,
+			pinned: true,
 		},
 	];
 	assert_eq!(
