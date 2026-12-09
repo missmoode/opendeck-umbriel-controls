@@ -5,6 +5,7 @@
   const outputSelect = document.getElementById("workspace-output");
   const workspaceSelect = document.getElementById("workspace-position");
   const refreshButton = document.getElementById("refresh-workspaces");
+  const namedOutput = ":named:";
 
   let outputs = [];
   let workspaces = [];
@@ -28,16 +29,17 @@
     }
   }
 
-  const [getTarget, setTarget] = useSettings(
-    "target",
-    (value) => {
-      const target = parseTarget(value);
-      if (target) output = target.output;
-      workspace = target ? JSON.stringify(target.workspace) : "";
-      render();
-    },
-    0,
-  );
+  function readTarget(value) {
+    const target = parseTarget(value);
+    if (target) {
+      output =
+        typeof target.workspace === "string" ? namedOutput : target.output;
+    }
+    workspace = target ? JSON.stringify(target.workspace) : "";
+    render();
+  }
+
+  const [getTarget, setTarget] = useSettings("target", readTarget, 0);
 
   function option(label, value) {
     const element = document.createElement("option");
@@ -55,25 +57,34 @@
 
   function render() {
     rendering = true;
-    const outputOptions = outputs.map(({ name }) => option(name, name));
-    if (output && !outputs.some((item) => item.name === output)) {
+    const outputOptions = [
+      option("Named workspaces (all outputs)", namedOutput),
+      ...outputs.map(({ name }) => option(name, name)),
+    ];
+    if (output && !outputOptions.some((item) => item.value === output)) {
       outputOptions.push(option(`${output} (unavailable)`, output));
     }
     populate(outputSelect, outputOptions, output);
 
     const available = workspaces.filter((ws) => ws.output === output);
-    const indices = [...new Set(available.map((ws) => ws.index))].sort(
-      (a, b) => a - b,
-    );
+    const indices = [
+      ...new Set(available.map((ws) => ws.index).filter(Number.isInteger)),
+    ].sort((a, b) => a - b);
     const positions = indices.map((index) =>
       option(String(index), String(index)),
     );
-    const names = [
-      ...new Set(available.filter((ws) => ws.named).map((ws) => ws.name)),
-    ].sort((a, b) => a.localeCompare(b));
-    const namedOptions = names.map((name) =>
-      option(`${name} (named)`, JSON.stringify(name)),
-    );
+    const namedOptions =
+      output === namedOutput
+        ? workspaces
+            .filter((ws) => ws.named)
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((ws) =>
+              option(
+                `${ws.name} (${ws.output ?? "unattached"})`,
+                JSON.stringify(ws.name),
+              ),
+            )
+        : [];
 
     // A saved destination survives inventory changes. It becomes selectable
     // again automatically when the workspace reappears and Refresh is clicked.
@@ -114,7 +125,13 @@
   workspaceSelect.addEventListener("valuechange", () => {
     if (rendering || !output || !workspaceSelect.value) return;
     workspace = workspaceSelect.value;
-    setTarget(JSON.stringify({ output, workspace: JSON.parse(workspace) }));
+    const selector = JSON.parse(workspace);
+    setTarget(
+      JSON.stringify({
+        output: typeof selector === "string" ? "" : output,
+        workspace: selector,
+      }),
+    );
   });
 
   async function refresh() {
@@ -130,13 +147,6 @@
   }
 
   refreshButton.addEventListener("click", refresh);
-  getTarget().then((value) => {
-    const target = parseTarget(value);
-    if (target) {
-      output = target.output;
-      workspace = JSON.stringify(target.workspace);
-    }
-    render();
-  });
+  getTarget().then(readTarget);
   refresh();
 })();

@@ -12,7 +12,13 @@ async fn main() -> Result<()> {
 			let active: Vec<String> = workspaces
 				.iter()
 				.filter(|workspace| workspace.active)
-				.map(|workspace| format!("{}: {}", workspace.output, workspace.name))
+				.map(|workspace| {
+					format!(
+						"{}: {}",
+						workspace.output.as_deref().unwrap_or("?"),
+						workspace.name
+					)
+				})
 				.collect();
 
 			println!("Active: {}", active.join(", "));

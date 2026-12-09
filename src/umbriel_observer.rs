@@ -147,34 +147,36 @@ async fn observe(
 	while let Some(event) = subscription.next().await? {
 		match event.event.as_str() {
 			"workspaces" => {
-				let snapshot: Vec<Workspace> = serde_json::from_value(event.data)?;
-
-				workspaces.send_replace(Some(Arc::new(snapshot)));
+				workspaces.send_replace(decode_event(&event.event, event.data).map(Arc::new));
 			}
 			"windows" => {
-				let snapshot: Vec<Window> = serde_json::from_value(event.data)?;
-
-				windows.send_replace(Some(Arc::new(snapshot)));
+				windows.send_replace(decode_event(&event.event, event.data).map(Arc::new));
 			}
 			"outputs" => {
-				let snapshot: Vec<Output> = serde_json::from_value(event.data)?;
-
-				outputs.send_replace(Some(Arc::new(snapshot)));
+				outputs.send_replace(decode_event(&event.event, event.data).map(Arc::new));
 			}
 			"screencast" => {
-				let command: ScreencastCommand = serde_json::from_value(event.data)?;
-
-				screencast.send_replace(Some(command));
+				screencast.send_replace(decode_event(&event.event, event.data));
 			}
 			"submap" => {
-				let active: Option<String> = serde_json::from_value(event.data)?;
-				submaps.send_replace(Some(active));
+				submaps.send_replace(decode_event(&event.event, event.data));
 			}
 			_ => {}
 		}
 	}
 
 	Ok(())
+}
+
+// A bad payload invalidates only its own family, not the shared subscription.
+fn decode_event<T: serde::de::DeserializeOwned>(event: &str, data: serde_json::Value) -> Option<T> {
+	match serde_json::from_value(data) {
+		Ok(value) => Some(value),
+		Err(error) => {
+			eprintln!("Umbriel Controls: invalid {event} event: {error}");
+			None
+		}
+	}
 }
 
 #[cfg(test)]
@@ -216,9 +218,10 @@ mod tests {
 				json!(["workspaces", "windows", "outputs", "screencast", "submap"])
 			);
 
-			// Simulate five events arriving on one socket.
+			// A bad payload must not disconnect the other event families.
 			let messages = format!(
-				"{}\n{}\n{}\n{}\n{}\n",
+				"{}\n{}\n{}\n{}\n{}\n{}\n",
+				json!({"event": "workspaces", "data": null}),
 				json!({
 					"event": "workspaces",
 					"data": [{
@@ -229,6 +232,15 @@ mod tests {
 						"output": "DP-1",
 						"active": true,
 						"focused": true,
+						"layout": "dwindle"
+					}, {
+						"id": "ws-8",
+						"name": "MUSIC",
+						"named": true,
+						"index": null,
+						"output": null,
+						"active": false,
+						"focused": false,
 						"layout": "dwindle"
 					}]
 				}),
@@ -291,6 +303,8 @@ mod tests {
 
 		assert_eq!(windows[0].workspace, workspaces[0].id);
 		assert!(windows[0].active);
+		assert_eq!(workspaces[1].index, None);
+		assert_eq!(workspaces[1].output, None);
 
 		// Output snapshot.
 		let outputs = out_rx.borrow().clone().unwrap();
