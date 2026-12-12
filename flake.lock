@@ -41,11 +41,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1796062860,
-        "narHash": "sha256-LYYtmWSZa+o3sWhtp8s5uX298ho4E00GOqMmJe+HBMY=",
+        "lastModified": 1796785660,
+        "narHash": "sha256-+R7QSzeCg4v+iFsu90+ZkUdq7TRSH+CA2PSckVVGJWU=",
         "owner": "missmoode",
         "repo": "nix-opendeck",
-        "rev": "19224019726cf8725d0d980bf7829804674a6cfc",
+        "rev": "10522cc0a326b2cedbede579ad485c398bf22712",
         "type": "github"
       },
       "original": {
@@ -56,11 +56,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1795761588,
-        "narHash": "sha256-lyvlcjA/bJySrgwKiEoIYFNkDJM6aOck6/9gGRm9He4=",
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "78cc855faf4382e44b781c23bf9f456b924ef0e2",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
         "type": "github"
       },
       "original": {
