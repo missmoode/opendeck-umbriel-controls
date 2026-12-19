@@ -39,13 +39,17 @@ fn raster_to_png(bytes: &[u8]) -> Option<Vec<u8>> {
 }
 
 fn svg_to_png(bytes: &[u8], directory: Option<&Path>) -> Option<Vec<u8>> {
-	let mut options = resvg::usvg::Options {
-		resources_dir: directory.map(Path::to_path_buf),
-		..Default::default()
-	};
-	options.fontdb_mut().load_system_fonts();
-	let tree = resvg::usvg::Tree::from_data(bytes, &options).ok()?;
-
+    let options = resvg::usvg::Options {
+        resources_dir: directory.map(Path::to_path_buf),
+        ..Default::default()
+    };
+    let font_resolver = resvg::usvg::FontdbResolver::system();
+    let resolvers = resvg::usvg::Resolvers {
+        font: &font_resolver,
+        ..Default::default()
+    };
+    let tree = resvg::usvg::Tree::from_data(bytes, &options, &resolvers).ok()?;
+	
 	let width = tree.size().width();
 	let height = tree.size().height();
 	if width <= 0.0 || height <= 0.0 {
