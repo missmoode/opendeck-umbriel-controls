@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/missmoode/opendeck-umbriel-controls/compare/v0.2.1...v0.2.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** update dependencies and migrate to resvg 0.51 ([#25](https://github.com/missmoode/opendeck-umbriel-controls/issues/25)) ([79b3659](https://github.com/missmoode/opendeck-umbriel-controls/commit/79b36590bb02a657ad62e6823e464da217d1291d))
+
 ## [0.2.1](https://github.com/missmoode/opendeck-umbriel-controls/compare/v0.2.0...v0.2.1) (2026-12-09)
 
 
