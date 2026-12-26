@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.3](https://github.com/missmoode/opendeck-umbriel-controls/compare/v0.2.2...v0.2.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** bump the dependency-updates group with 2 updates ([093b15a](https://github.com/missmoode/opendeck-umbriel-controls/commit/093b15ad49e9e999142dba01d8514ed38409496a))
+
 ## [0.2.2](https://github.com/missmoode/opendeck-umbriel-controls/compare/v0.2.1...v0.2.2) (2026-12-19)
 
 
